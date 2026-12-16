@@ -37,29 +37,33 @@ func DiffCapabilityConfig(cur, des types.CapabilityConfig) IndexedChanges {
 }
 
 func diffModuleVersion(changes IndexedChanges, cur, des types.WorkspaceConfig) {
-	if cur.SourceVersion != "" && cur.SourceVersion != des.SourceVersion {
-		changes.Add(types.WorkspaceChange{
-			ChangeType: types.ChangeTypeModuleVersion,
-			Identifier: types.ChangeIdentifierModuleVersion,
-			Action:     types.ChangeActionUpdate,
-			Current: types.ModuleConfig{
-				Source:         cur.Source,
-				SourceVersion:  cur.SourceVersion,
-				SourceToolName: cur.SourceToolName,
-				Variables:      cur.Variables,
-				Connections:    cur.Connections,
-				Providers:      cur.Providers,
-			},
-			Desired: types.ModuleConfig{
-				Source:         des.Source,
-				SourceVersion:  des.SourceVersion,
-				SourceToolName: des.SourceToolName,
-				Variables:      des.Variables,
-				Connections:    des.Connections,
-				Providers:      des.Providers,
-			},
-		})
+	// A different module is a change even when both modules happen to share a version string
+	isModuleDiff := cur.Source != "" && cur.Source != des.Source
+	isVersionDiff := cur.SourceVersion != "" && cur.SourceVersion != des.SourceVersion
+	if !isModuleDiff && !isVersionDiff {
+		return
 	}
+	changes.Add(types.WorkspaceChange{
+		ChangeType: types.ChangeTypeModuleVersion,
+		Identifier: types.ChangeIdentifierModuleVersion,
+		Action:     types.ChangeActionUpdate,
+		Current: types.ModuleConfig{
+			Source:         cur.Source,
+			SourceVersion:  cur.SourceVersion,
+			SourceToolName: cur.SourceToolName,
+			Variables:      cur.Variables,
+			Connections:    cur.Connections,
+			Providers:      cur.Providers,
+		},
+		Desired: types.ModuleConfig{
+			Source:         des.Source,
+			SourceVersion:  des.SourceVersion,
+			SourceToolName: des.SourceToolName,
+			Variables:      des.Variables,
+			Connections:    des.Connections,
+			Providers:      des.Providers,
+		},
+	})
 }
 
 func diffVariables(changes IndexedChanges, cur, des types.Variables) {

@@ -117,7 +117,7 @@ func diffEnvVariables(changes IndexedChanges, cur, des types.EnvVariables) {
 				Current:    nil,
 				Desired:    b,
 			})
-		} else if a.Value != b.Value || a.Sensitive != b.Sensitive {
+		} else if !envVariableEquals(a, b) {
 			// update env variable
 			changes.Add(types.WorkspaceChange{
 				ChangeType: types.ChangeTypeEnvVariable,
@@ -140,6 +140,36 @@ func diffEnvVariables(changes IndexedChanges, cur, des types.EnvVariables) {
 			})
 		}
 	}
+}
+
+// envVariableEquals reports whether the desired env variable leaves the current one unchanged.
+//
+// The API never returns the text of a secret reference. It returns a blank, redacted value
+// along with the identity of the secret the reference points at. A desired secret reference
+// is therefore unchanged when it points at that same secret.
+func envVariableEquals(cur, des types.EnvVariable) bool {
+	if cur.Value == des.Value && cur.Sensitive == des.Sensitive {
+		return true
+	}
+	if !cur.Redacted || cur.Secret == nil {
+		return false
+	}
+	desSecret, ok := types.ParseSecretRef(des.Value)
+	if !ok {
+		return false
+	}
+	// A secret reference is always sensitive, so the sensitive flag is not compared
+	return isSameSecret(*cur.Secret, *desSecret)
+}
+
+// isSameSecret reports whether a desired secret reference points at the current secret.
+// A reference written as a bare name carries no location; the API fills the location in
+// from the environment, so only the name is compared.
+func isSameSecret(cur, des types.SecretIdentity) bool {
+	if des.Platform == "" {
+		return cur.Name == des.Name
+	}
+	return cur.Id() == des.Id()
 }
 
 func diffConnections(changes IndexedChanges, cur, des types.Connections) {
